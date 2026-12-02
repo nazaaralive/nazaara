@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react"
 import Image from "next/image"
-import { X, Upload, GripVertical, Loader2, ArrowDownAZ, ArrowUpZA, ArrowDownUp } from "lucide-react"
+import { X, Upload, GripVertical, Loader2, ArrowDownAZ, ArrowUpZA, ArrowDownUp, Star } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
@@ -21,6 +21,10 @@ interface ImageData {
 interface GalleryUploadThingUploadProps {
   defaultImages?: ImageData[]
   onImagesChange?: (images: ImageData[]) => void
+  /** URL of the photo currently used as the gallery cover (gets a "Cover" badge). */
+  coverSourceUrl?: string | null
+  /** When provided, each photo gets a "Set as cover" button. */
+  onSetCover?: (url: string) => void
 }
 
 // Extract a sortable filename from a URL
@@ -34,7 +38,12 @@ function getFilename(url: string): string {
   }
 }
 
-export function GalleryUploadThingUpload({ defaultImages = [], onImagesChange }: GalleryUploadThingUploadProps) {
+export function GalleryUploadThingUpload({
+  defaultImages = [],
+  onImagesChange,
+  coverSourceUrl = null,
+  onSetCover,
+}: GalleryUploadThingUploadProps) {
   const [images, setImages] = useState<ImageData[]>(defaultImages)
   const [isDragOver, setIsDragOver] = useState(false)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
@@ -413,6 +422,30 @@ export function GalleryUploadThingUpload({ defaultImages = [], onImagesChange }:
                 <div className="absolute top-2 right-2 text-xs text-white bg-black/60 px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">
                   #{index + 1}
                 </div>
+                {coverSourceUrl === image.url ? (
+                  <div className="absolute bottom-2 left-2 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-black bg-[--gold] px-2 py-0.5 rounded">
+                    <Star className="w-3 h-3" />
+                    Cover
+                  </div>
+                ) : (
+                  onSetCover && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="absolute bottom-2 left-2 h-7 px-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity shadow-lg"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onSetCover(image.url)
+                      }}
+                      disabled={isUploading}
+                      title="Make this the gallery cover"
+                    >
+                      <Star className="w-3 h-3 mr-1" />
+                      Set as cover
+                    </Button>
+                  )
+                )}
                 <Button
                   type="button"
                   size="sm"
