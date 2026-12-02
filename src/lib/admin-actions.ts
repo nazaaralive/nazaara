@@ -1000,6 +1000,42 @@ async function ensureUniqueGallerySlug(desired: string, excludeId?: number): Pro
   throw new Error("Could not generate a unique gallery slug")
 }
 
+/**
+ * Gallery covers. A cover is either one of the gallery's own photos, or a
+ * cropped copy of one uploaded separately to UploadThing. Anything else the
+ * form sends (empty, stale or foreign) falls back to the first photo.
+ */
+function isUploadThingUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname
+    return host === "utfs.io" || host.endsWith(".ufs.sh")
+  } catch {
+    return false
+  }
+}
+
+/** utfs.io/f/<key> and <app>.ufs.sh/f/<key> both carry the file key in the path. */
+function uploadThingKeyFromUrl(url: string): string | null {
+  if (!isUploadThingUrl(url)) return null
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean)
+    return parts[0] === "f" && parts[1] ? parts[1] : null
+  } catch {
+    return null
+  }
+}
+
+function pickCoverImage(
+  requested: FormDataEntryValue | null,
+  imageData: { url: string }[]
+): string | null {
+  const url = typeof requested === "string" ? requested.trim() : ""
+  if (url && (imageData.some(img => img.url === url) || isUploadThingUrl(url))) {
+    return url
+  }
+  return imageData[0]?.url || null
+}
+
 export async function createGallery(formData: FormData) {
   const title = formData.get("title") as string
   const description = formData.get("description") as string
@@ -1038,7 +1074,7 @@ export async function createGallery(formData: FormData) {
       description: description || null,
       city: city || null,
       date,
-      coverImage: imageData[0]?.url || null, // Use first image as cover by default
+      coverImage: pickCoverImage(formData.get("coverImage"), imageData),
     })
     .returning({ id: galleries.id })
 
@@ -1089,6 +1125,15 @@ export async function updateGallery(formData: FormData) {
     index++
   }
 
+  // The chosen cover (a gallery photo or a cropped copy), and the previous one so
+  // a replaced cropped cover can be cleaned up below.
+  const coverImage = pickCoverImage(formData.get("coverImage"), imageData)
+  const [previousGallery] = await db
+    .select({ coverImage: galleries.coverImage })
+    .from(galleries)
+    .where(eq(galleries.id, galleryId))
+    .limit(1)
+
   // Get existing images to clean up any removed ones
   const existingImages = await db
     .select({ key: galleryImages.key })
@@ -1102,6 +1147,14 @@ export async function updateGallery(formData: FormData) {
   // database writes below -- see the cleanup block at the end of this function.
   const keysToDelete = Array.from(existingKeys).filter(key => !newKeys.has(key))
 
+  // A cropped cover is its own file, not one of the gallery photos. Once it has
+  // been replaced, delete it too.
+  const oldCover = previousGallery?.coverImage
+  const oldCoverKey = oldCover && oldCover !== coverImage ? uploadThingKeyFromUrl(oldCover) : null
+  if (oldCoverKey && !existingKeys.has(oldCoverKey) && !newKeys.has(oldCoverKey)) {
+    keysToDelete.push(oldCoverKey)
+  }
+
   // Update gallery
   await db
     .update(galleries)
@@ -1111,7 +1164,7 @@ export async function updateGallery(formData: FormData) {
       description: description || null,
       city: city || null,
       date,
-      coverImage: imageData[0]?.url || null,
+      coverImage,
       updatedAt: new Date(),
     })
     .where(eq(galleries.id, galleryId))
@@ -1172,11 +1225,21 @@ export async function deleteGallery(formData: FormData) {
     .from(galleryImages)
     .where(eq(galleryImages.galleryId, galleryId))
 
-  if (images.length > 0) {
+  // Include a cropped cover, which is stored separately from the photos.
+  const [galleryRow] = await db
+    .select({ coverImage: galleries.coverImage })
+    .from(galleries)
+    .where(eq(galleries.id, galleryId))
+    .limit(1)
+  const keysToRemove = images.map(img => img.key)
+  const coverKey = galleryRow?.coverImage ? uploadThingKeyFromUrl(galleryRow.coverImage) : null
+  if (coverKey && !keysToRemove.includes(coverKey)) keysToRemove.push(coverKey)
+
+  if (keysToRemove.length > 0) {
     try {
       const utapi = getUTApi()
       await Promise.race([
-        utapi.deleteFiles(images.map(img => img.key)),
+        utapi.deleteFiles(keysToRemove),
         new Promise((_, reject) =>
           setTimeout(() => reject(new Error("UploadThing cleanup timed out")), 8000)
         ),
