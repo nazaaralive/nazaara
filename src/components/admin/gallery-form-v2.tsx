@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Loader2, Save, Trash2, Image, Calendar, CheckCircle2, XCircle } from "lucide-react"
 import { GalleryUploadThingUpload } from "@/components/admin/gallery-uploadthing-upload"
+import { GalleryCoverEditor } from "@/components/admin/gallery-cover-editor"
 import { GalleryDatePicker } from "@/components/admin/gallery-date-picker"
 import { createGallery, updateGallery, deleteGallery, checkGallerySlug } from "@/lib/admin-actions"
 import {
@@ -48,6 +49,32 @@ export function GalleryFormV2({ gallery, mode }: GalleryFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [images, setImages] = useState<ImageData[]>(gallery?.images || [])
+
+  // Cover photo. coverSourceUrl is the gallery photo it's based on; coverUrl is
+  // what gets saved (that photo, or a cropped copy of it). Null means "use the
+  // first photo", which is how covers worked before you could choose one.
+  const initialCover = gallery?.coverImage ?? null
+  const [coverUrl, setCoverUrl] = useState<string | null>(initialCover)
+  const [coverSourceUrl, setCoverSourceUrl] = useState<string | null>(
+    initialCover && (gallery?.images || []).some((img) => img.url === initialCover)
+      ? initialCover
+      : null
+  )
+  const effectiveCoverSource = coverSourceUrl ?? (coverUrl ? null : images[0]?.url ?? null)
+  const effectiveCoverUrl = coverUrl ?? images[0]?.url ?? null
+
+  // If the cover's photo is removed from the gallery, fall back to the first photo.
+  useEffect(() => {
+    if (coverSourceUrl && !images.some((img) => img.url === coverSourceUrl)) {
+      setCoverSourceUrl(null)
+      setCoverUrl(null)
+    }
+  }, [images, coverSourceUrl])
+
+  const handleSetCover = (url: string) => {
+    setCoverSourceUrl(url)
+    setCoverUrl(url)
+  }
   const [title, setTitle] = useState(gallery?.title || "")
   const [slug, setSlug] = useState(gallery?.slug || "")
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(mode === "edit")
@@ -149,6 +176,7 @@ export function GalleryFormV2({ gallery, mode }: GalleryFormProps) {
     // Add controlled input values to formData (title and slug use controlled inputs)
     formData.set("title", title)
     formData.set("slug", slug)
+    formData.set("coverImage", effectiveCoverUrl ?? "")
     
     // Safety net: a server action that never settles -- a hung upstream call, a
     // dropped connection -- would otherwise leave this button stuck on
@@ -334,9 +362,25 @@ export function GalleryFormV2({ gallery, mode }: GalleryFormProps) {
               <Image className="h-5 w-5 text-muted-foreground" />
               Gallery Images
             </h2>
-            <GalleryUploadThingUpload 
+            {effectiveCoverUrl && (
+              <div className="mb-6">
+                <GalleryCoverEditor
+                  sourceUrl={effectiveCoverSource}
+                  coverUrl={effectiveCoverUrl}
+                  onChange={(url) => {
+                    // Pin the cover to its photo so reordering doesn't change it.
+                    if (effectiveCoverSource) setCoverSourceUrl(effectiveCoverSource)
+                    setCoverUrl(url)
+                  }}
+                  disabled={isSubmitting}
+                />
+              </div>
+            )}
+            <GalleryUploadThingUpload
               defaultImages={gallery?.images || []}
               onImagesChange={handleImagesChange}
+              coverSourceUrl={effectiveCoverSource}
+              onSetCover={handleSetCover}
             />
           </div>
         </div>
