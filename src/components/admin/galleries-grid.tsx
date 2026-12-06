@@ -24,6 +24,7 @@ interface Gallery {
   coverImage: string | null
   imageCount: number
   firstImage: string | null
+  status?: string // "pending" = uploaded by a photographer, waiting for review
 }
 
 interface GalleriesGridProps {
@@ -105,6 +106,11 @@ export function GalleriesGrid({ galleries }: GalleriesGridProps) {
               >
                 {/* Thumbnail */}
                 <div className="aspect-[4/3] relative bg-muted overflow-hidden">
+                  {gallery.status === "pending" && (
+                    <span className="absolute top-2 left-2 z-10 rounded bg-amber-500 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-black">
+                      Needs review
+                    </span>
+                  )}
                   {thumbnail ? (
                     <NextImage
                       src={thumbnail}
