@@ -5,6 +5,9 @@ import { headers } from "next/headers";
 
 const f = createUploadthing();
 
+// Every upload route is admin-only: the middleware below rejects anyone who is
+// not signed in with the admin role, before any file is accepted.
+
 // FileRouter for your app, can contain multiple FileRoutes
 export const ourFileRouter = {
   // Event poster upload route
@@ -21,7 +24,7 @@ export const ourFileRouter = {
       });
 
       // If you throw, the user will not be able to upload
-      if (!session) throw new UploadThingError("Unauthorized");
+      if (!session || session.user.role !== "admin") throw new UploadThingError("Unauthorized");
 
       // Whatever is returned here is accessible in onUploadComplete as `metadata`
       return { userId: session.user.id, userEmail: session.user.email };
@@ -54,7 +57,7 @@ export const ourFileRouter = {
         headers: await headers()
       });
 
-      if (!session) throw new UploadThingError("Unauthorized");
+      if (!session || session.user.role !== "admin") throw new UploadThingError("Unauthorized");
 
       return { userId: session.user.id, userEmail: session.user.email };
     })
@@ -84,7 +87,7 @@ export const ourFileRouter = {
         headers: await headers()
       });
 
-      if (!session) throw new UploadThingError("Unauthorized");
+      if (!session || session.user.role !== "admin") throw new UploadThingError("Unauthorized");
 
       return { userId: session.user.id, userEmail: session.user.email };
     })
@@ -114,7 +117,7 @@ export const ourFileRouter = {
         headers: await headers()
       });
 
-      if (!session) throw new UploadThingError("Unauthorized");
+      if (!session || session.user.role !== "admin") throw new UploadThingError("Unauthorized");
 
       return { userId: session.user.id, userEmail: session.user.email };
     })
