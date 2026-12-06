@@ -248,6 +248,12 @@ export const galleries = pgTable("galleries", {
   
   // Optional designated cover image (URL) - if not set, use first image
   coverImage: text("cover_image"),
+
+  // Review workflow. Photographers (role "editor") create galleries as
+  // "pending"; an admin publishes them. Only "published" galleries are public.
+  // Columns added manually in Neon on 2026-12-06; existing rows are "published".
+  status: varchar("status", { length: 20 }).notNull().default("published"),
+  createdBy: text("created_by"), // better-auth user id of whoever created it
   
   // Audit timestamps
   createdAt: timestamp("created_at").defaultNow().notNull(),
