@@ -18,17 +18,23 @@ export function middleware(req: RequestWithGeo) {
   const pathname = req.nextUrl.pathname;
 
   // Admin route protection
-  if (pathname.startsWith("/admin") && pathname !== "/admin/auth") {
-    // Check for both secure and non-secure cookie names
-    const sessionToken = req.cookies.get("better-auth.session_token")?.value || 
-                         req.cookies.get("__Secure-better-auth.session_token")?.value;
-    
-    if (!sessionToken) {
-      return NextResponse.redirect(new URL("/admin/auth", req.url));
+  if (pathname.startsWith("/admin")) {
+    if (pathname !== "/admin/auth") {
+      // Cheap first gate: no session cookie at all means not signed in.
+      const sessionToken = req.cookies.get("better-auth.session_token")?.value ||
+        req.cookies.get("__Secure-better-auth.session_token")?.value;
+
+      if (!sessionToken) {
+        return NextResponse.redirect(new URL("/admin/auth", req.url));
+      }
     }
-    
-    // Note: Full role verification is done server-side in the admin pages
-    // This is just a basic check for session existence
+
+    // The real check (admin role) happens in app/admin/layout.tsx, which needs
+    // to know which page is being requested. Always overwrite this header so a
+    // visitor can never supply their own value.
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-admin-pathname", pathname);
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
   
 
