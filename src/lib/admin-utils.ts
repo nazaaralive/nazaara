@@ -47,3 +47,32 @@ export async function getAdminSession(): Promise<{ user: SessionUser; isAdmin: b
 export function checkAdminPermission(userRole?: string): boolean {
   return userRole === "admin"
 }
+
+/** Roles allowed into the admin at all. */
+export type StaffRole = "admin" | "editor"
+
+export interface StaffUser extends SessionUser {
+  role: StaffRole
+}
+
+/**
+ * Admins and photographers (role "editor"). Photographers are restricted further
+ * inside each action: they may only create galleries and work on their own
+ * galleries until an admin publishes them (see lib/admin-actions.ts).
+ */
+export async function requireStaff(): Promise<StaffUser> {
+  const session = await auth.api.getSession({
+    headers: await headers()
+  })
+
+  if (!session) {
+    redirect("/admin/auth")
+  }
+
+  const role = session.user.role
+  if (role !== "admin" && role !== "editor") {
+    throw new Error("Access denied")
+  }
+
+  return { ...(session.user as SessionUser), role }
+}
