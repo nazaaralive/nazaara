@@ -21,7 +21,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       slug: galleries.slug,
       updatedAt: galleries.updatedAt,
     })
-    .from(galleries);
+    .from(galleries)
+    .where(eq(galleries.status, "published")) // never list galleries awaiting review;
 
   // Static pages with their priorities and change frequencies
   const staticPages = [
