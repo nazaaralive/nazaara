@@ -4,6 +4,9 @@ import { db } from "@/db/drizzle"
 import { events, venues, eventFeedback } from "@/db/schema"
 import { eq, desc, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
+// SECURITY: getFeedbackEvent and submitEventFeedback are deliberately public (the
+// attendee form). Everything that READS submitted feedback is admin-only.
+import { requireAdmin } from "@/lib/admin-utils"
 
 /**
  * Event details shown in the header of the public feedback form.
@@ -152,6 +155,7 @@ export interface FeedbackSummary {
  * Grouped on the snapshotted slug/title so purged events still appear.
  */
 export async function getFeedbackSummaries(): Promise<FeedbackSummary[]> {
+  await requireAdmin()
   const rows = await db
     .select({
       eventSlug: eventFeedback.eventSlug,
@@ -192,6 +196,7 @@ export interface FeedbackHubRow {
  * at the end rather than dropped — their responses are still worth reading.
  */
 export async function getFeedbackHub(): Promise<FeedbackHubRow[]> {
+  await requireAdmin()
   const [eventRows, summaries] = await Promise.all([
     db
       .select({
@@ -280,6 +285,7 @@ function average(values: (number | null)[]): number | null {
 }
 
 export async function getEventFeedbackDetail(slug: string): Promise<EventFeedbackDetail | null> {
+  await requireAdmin()
   const rows = await db
     .select({
       id: eventFeedback.id,
