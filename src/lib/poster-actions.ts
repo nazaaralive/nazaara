@@ -17,7 +17,8 @@ import { headers } from "next/headers"
  */
 async function requireAdmin(): Promise<void> {
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session) {
+  // Signed in is not enough: the account must have the admin role.
+  if (!session || session.user.role !== "admin") {
     throw new Error("Not authorised")
   }
 }
@@ -195,6 +196,7 @@ export interface EventOption {
 
 /** Events offered in the create form, most recent first. */
 export async function getEventOptions(): Promise<EventOption[]> {
+  await requireAdmin()
   const rows = await db
     .select({
       slug: events.slug,
