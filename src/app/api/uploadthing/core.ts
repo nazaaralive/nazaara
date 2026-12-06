@@ -117,7 +117,9 @@ export const ourFileRouter = {
         headers: await headers()
       });
 
-      if (!session || session.user.role !== "admin") throw new UploadThingError("Unauthorized");
+      // Gallery photos may also be uploaded by photographers (role "editor").
+      const role = session?.user.role;
+      if (!session || (role !== "admin" && role !== "editor")) throw new UploadThingError("Unauthorized");
 
       return { userId: session.user.id, userEmail: session.user.email };
     })
