@@ -538,6 +538,8 @@ export async function getPublicGalleries(): Promise<PublicGallery[]> {
     })
     .from(galleries)
     .leftJoin(galleryImages, eq(galleries.id, galleryImages.galleryId))
+    // Galleries waiting for review (from photographers) are never public.
+    .where(eq(galleries.status, "published"))
     .groupBy(galleries.id, galleries.slug, galleries.title, galleries.description, galleries.date, galleries.city, galleries.coverImage)
     .orderBy(desc(galleries.date))
 
@@ -559,7 +561,7 @@ export async function getPublicGalleryBySlug(slug: string): Promise<PublicGaller
   const gallery = await db
     .select()
     .from(galleries)
-    .where(eq(galleries.slug, slug))
+    .where(and(eq(galleries.slug, slug), eq(galleries.status, "published")))
     .limit(1)
 
   if (!gallery[0]) {
