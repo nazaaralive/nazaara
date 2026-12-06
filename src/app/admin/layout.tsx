@@ -9,13 +9,22 @@ import { auth } from "@/lib/auth"
 // a layout check on its own can be bypassed.
 const OPEN_PATHS = new Set(["/admin/auth"])
 
+// Photographers (role "editor") may only use these pages. Which galleries they
+// can open is enforced again in getGalleryBySlug and the gallery actions.
+const EDITOR_PATHS = /^\/admin\/(my-galleries|galleries\/[^/]+)\/?$/
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const requestHeaders = await headers()
   const pathname = requestHeaders.get("x-admin-pathname") ?? ""
 
   if (!OPEN_PATHS.has(pathname)) {
     const session = await auth.api.getSession({ headers: requestHeaders })
-    if (!session || session.user.role !== "admin") {
+    const role = session?.user.role
+    if (role === "editor") {
+      if (!EDITOR_PATHS.test(pathname)) {
+        redirect("/admin/my-galleries")
+      }
+    } else if (role !== "admin") {
       redirect("/admin/auth")
     }
   }
