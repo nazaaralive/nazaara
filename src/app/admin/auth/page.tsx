@@ -47,6 +47,9 @@ export default async function AuthPage() {
   if (session?.user.role === "admin") {
     redirect("/admin")
   }
+  if (session?.user.role === "editor") {
+    redirect("/admin/my-galleries")
+  }
 
   const isFirstUser = await checkIfFirstUser()
 
