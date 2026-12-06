@@ -7,8 +7,13 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { generateSlug } from "@/lib/utils/slug"
 import { getUTApi } from "@/lib/uploadthing-server"
+// SECURITY: every exported function in this file is a public HTTP endpoint
+// (a Server Action), callable by anyone. Each one MUST start with
+// `await requireAdmin()` unless it is deliberately public (getBookingsDJs).
+import { requireAdmin } from "@/lib/admin-utils"
 
 export async function getAdminStats() {
+  await requireAdmin()
   const [eventCount, artistCount, venueCount] = await Promise.all([
     db.select({ count: count() }).from(events),
     db.select({ count: count() }).from(artists),
@@ -52,6 +57,7 @@ async function cleanupExpiredEvents() {
 }
 
 export async function getAdminEvents() {
+  await requireAdmin()
   // Auto-prune events older than 100 days before listing. Failure here must
   // never break the dashboard.
   try {
@@ -101,6 +107,7 @@ export async function getAdminEvents() {
 }
 
 export async function getAdminArtists() {
+  await requireAdmin()
   const artistsWithEventCount = await db
     .select({
       id: artists.id,
@@ -125,6 +132,7 @@ export async function getAdminArtists() {
  * Called from the Add/Hide buttons on the admin artists grid.
  */
 export async function toggleArtistAlumni(artistId: number, isAlumni: boolean) {
+  await requireAdmin()
   await db
     .update(artists)
     .set({ isAlumni, updatedAt: new Date() })
@@ -136,6 +144,7 @@ export async function toggleArtistAlumni(artistId: number, isAlumni: boolean) {
 }
 
 export async function getAdminVenues() {
+  await requireAdmin()
   const venuesWithEventCount = await db
     .select({
       id: venues.id,
@@ -157,6 +166,7 @@ export async function getAdminVenues() {
 }
 
 export async function getEventBySlug(slug: string) {
+  await requireAdmin()
   const eventWithDetails = await db
     .select({
       id: events.id,
@@ -230,6 +240,7 @@ export async function checkEventSlug(rawSlug: string): Promise<{
   available: boolean
   suggestion: string | null
 }> {
+  await requireAdmin()
   const normalized = generateSlug(rawSlug || "")
   if (!normalized) return { normalized: "", available: false, suggestion: null }
 
@@ -254,6 +265,7 @@ export async function checkEventSlug(rawSlug: string): Promise<{
 }
 
 export async function deleteEvent(formData: FormData) {
+  await requireAdmin()
   const eventId = parseInt(formData.get("eventId") as string)
 
   if (!eventId) {
@@ -478,6 +490,7 @@ async function persistEventFromForm(
 }
 
 export async function updateEvent(formData: FormData) {
+  await requireAdmin()
   const { slug } = await persistEventFromForm(formData)
 
   // Revalidate admin pages
@@ -499,6 +512,7 @@ export async function autosaveEvent(formData: FormData): Promise<{
   reason?: string
   slug?: string
 }> {
+  await requireAdmin()
   try {
     const eventId = parseInt(formData.get("eventId") as string)
     if (!eventId) return { ok: false, reason: "invalid" }
@@ -528,6 +542,7 @@ export async function autosaveEvent(formData: FormData): Promise<{
 
 
 export async function createEvent(formData: FormData) {
+  await requireAdmin()
   const slug = formData.get("slug") as string
   const title = formData.get("title") as string
   const tagline = formData.get("tagline") as string
@@ -668,6 +683,7 @@ export async function createEvent(formData: FormData) {
 
 // Venue CRUD operations
 export async function getVenueBySlug(slug: string) {
+  await requireAdmin()
   const venue = await db
     .select()
     .from(venues)
@@ -691,6 +707,7 @@ export async function getVenueBySlug(slug: string) {
 }
 
 export async function createVenue(formData: FormData) {
+  await requireAdmin()
   const name = formData.get("name") as string
   const description = formData.get("description") as string
   const address = formData.get("address") as string
@@ -729,6 +746,7 @@ export async function createVenue(formData: FormData) {
 }
 
 export async function updateVenue(formData: FormData) {
+  await requireAdmin()
   const venueId = parseInt(formData.get("venueId") as string)
   const name = formData.get("name") as string
   const description = formData.get("description") as string
@@ -775,6 +793,7 @@ export async function updateVenue(formData: FormData) {
 }
 
 export async function deleteVenue(formData: FormData) {
+  await requireAdmin()
   const venueId = parseInt(formData.get("venueId") as string)
 
   if (!venueId) {
@@ -790,6 +809,7 @@ export async function deleteVenue(formData: FormData) {
 
 // Artist CRUD operations
 export async function getArtistBySlug(slug: string) {
+  await requireAdmin()
   const artist = await db
     .select()
     .from(artists)
@@ -820,6 +840,7 @@ export async function getArtistBySlug(slug: string) {
 }
 
 export async function createArtist(formData: FormData) {
+  await requireAdmin()
   const name = formData.get("name") as string
   const instagram = formData.get("instagram") as string
   const soundcloud = formData.get("soundcloud") as string
@@ -847,6 +868,7 @@ export async function createArtist(formData: FormData) {
 }
 
 export async function updateArtist(formData: FormData) {
+  await requireAdmin()
   const artistId = parseInt(formData.get("artistId") as string)
   const name = formData.get("name") as string
   const instagram = formData.get("instagram") as string
@@ -877,6 +899,7 @@ export async function updateArtist(formData: FormData) {
 }
 
 export async function deleteArtist(formData: FormData) {
+  await requireAdmin()
   const artistId = parseInt(formData.get("artistId") as string)
 
   if (!artistId) {
@@ -892,6 +915,7 @@ export async function deleteArtist(formData: FormData) {
 
 // Gallery CRUD operations
 export async function getAdminGalleries() {
+  await requireAdmin()
   const galleriesWithImageCount = await db
     .select({
       id: galleries.id,
@@ -913,6 +937,7 @@ export async function getAdminGalleries() {
 }
 
 export async function getGalleryBySlug(slug: string) {
+  await requireAdmin()
   const gallery = await db
     .select()
     .from(galleries)
@@ -965,6 +990,7 @@ export async function checkGallerySlug(rawSlug: string, excludeId?: number): Pro
   available: boolean
   suggestion: string | null
 }> {
+  await requireAdmin()
   const normalized = generateSlug(rawSlug || "")
   if (!normalized) return { normalized: "", available: false, suggestion: null }
 
@@ -1037,6 +1063,7 @@ function pickCoverImage(
 }
 
 export async function createGallery(formData: FormData) {
+  await requireAdmin()
   const title = formData.get("title") as string
   const description = formData.get("description") as string
   const city = formData.get("city") as string
@@ -1097,6 +1124,7 @@ export async function createGallery(formData: FormData) {
 }
 
 export async function updateGallery(formData: FormData) {
+  await requireAdmin()
   const galleryId = parseInt(formData.get("galleryId") as string)
   const title = formData.get("title") as string
   const rawSlug = formData.get("slug") as string
@@ -1213,6 +1241,7 @@ export async function updateGallery(formData: FormData) {
 }
 
 export async function deleteGallery(formData: FormData) {
+  await requireAdmin()
   const galleryId = parseInt(formData.get("galleryId") as string)
 
   if (!galleryId) {
@@ -1259,6 +1288,7 @@ export async function deleteGallery(formData: FormData) {
 
 // DJ CRUD operations
 export async function getAdminDJs() {
+  await requireAdmin()
   const djsWithEventCount = await db
     .select({
       id: djs.id,
@@ -1282,6 +1312,7 @@ export async function getAdminDJs() {
 }
 
 export async function getDJBySlug(slug: string) {
+  await requireAdmin()
   const dj = await db
     .select()
     .from(djs)
@@ -1296,6 +1327,7 @@ export async function getDJBySlug(slug: string) {
 }
 
 export async function createDJ(formData: FormData) {
+  await requireAdmin()
   const name = formData.get("name") as string
   const title = formData.get("title") as string
   const specialty = formData.get("specialty") as string
@@ -1349,6 +1381,7 @@ export async function createDJ(formData: FormData) {
 }
 
 export async function updateDJ(formData: FormData) {
+  await requireAdmin()
   const djId = parseInt(formData.get("djId") as string)
   const name = formData.get("name") as string
   const title = formData.get("title") as string
@@ -1423,6 +1456,7 @@ export async function updateDJ(formData: FormData) {
 }
 
 export async function deleteDJ(formData: FormData) {
+  await requireAdmin()
   const djId = parseInt(formData.get("djId") as string)
 
   if (!djId) {
@@ -1478,6 +1512,7 @@ export async function getBookingsDJs() {
 // Delete uploaded file(s) from UploadThing
 // Used when users remove images before saving the form
 export async function deleteUploadedFiles(fileKeys: string | string[]) {
+  await requireAdmin()
   try {
     const utapi = getUTApi()
     const keys = Array.isArray(fileKeys) ? fileKeys : [fileKeys]
