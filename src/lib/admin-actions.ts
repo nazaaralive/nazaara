@@ -10,7 +10,7 @@ import { getUTApi } from "@/lib/uploadthing-server"
 // SECURITY: every exported function in this file is a public HTTP endpoint
 // (a Server Action), callable by anyone. Each one MUST start with
 // `await requireAdmin()` unless it is deliberately public (getBookingsDJs).
-import { requireAdmin } from "@/lib/admin-utils"
+import { requireAdmin, requireStaff } from "@/lib/admin-utils"
 
 export async function getAdminStats() {
   await requireAdmin()
@@ -925,19 +925,21 @@ export async function getAdminGalleries() {
       date: galleries.date,
       city: galleries.city,
       coverImage: galleries.coverImage,
+      status: galleries.status,
       imageCount: sql<number>`COALESCE(COUNT(${galleryImages.id}), 0)`.as('imageCount'),
       firstImage: sql<string | null>`MIN(${galleryImages.url})`.as('firstImage'),
     })
     .from(galleries)
     .leftJoin(galleryImages, eq(galleries.id, galleryImages.galleryId))
-    .groupBy(galleries.id, galleries.slug, galleries.title, galleries.description, galleries.date, galleries.city, galleries.coverImage)
-    .orderBy(desc(galleries.date))
+    .groupBy(galleries.id, galleries.slug, galleries.title, galleries.description, galleries.date, galleries.city, galleries.coverImage, galleries.status)
+    // Galleries waiting for review first, then newest first.
+    .orderBy(sql`CASE WHEN ${galleries.status} = 'pending' THEN 0 ELSE 1 END`, desc(galleries.date))
 
   return galleriesWithImageCount
 }
 
 export async function getGalleryBySlug(slug: string) {
-  await requireAdmin()
+  const staff = await requireStaff()
   const gallery = await db
     .select()
     .from(galleries)
@@ -945,6 +947,14 @@ export async function getGalleryBySlug(slug: string) {
     .limit(1)
 
   if (!gallery[0]) {
+    return null
+  }
+
+  // Photographers only see their own galleries, and only until they're published.
+  if (
+    staff.role !== "admin" &&
+    (gallery[0].createdBy !== staff.id || gallery[0].status === "published")
+  ) {
     return null
   }
 
@@ -990,7 +1000,7 @@ export async function checkGallerySlug(rawSlug: string, excludeId?: number): Pro
   available: boolean
   suggestion: string | null
 }> {
-  await requireAdmin()
+  await requireStaff()
   const normalized = generateSlug(rawSlug || "")
   if (!normalized) return { normalized: "", available: false, suggestion: null }
 
@@ -1062,8 +1072,21 @@ function pickCoverImage(
   return imageData[0]?.url || null
 }
 
+/** Photographers may only change their own galleries, and only before publishing. */
+async function assertEditorCanEditGallery(galleryId: number, userId: string) {
+  const [row] = await db
+    .select({ createdBy: galleries.createdBy, status: galleries.status })
+    .from(galleries)
+    .where(eq(galleries.id, galleryId))
+    .limit(1)
+
+  if (!row || row.createdBy !== userId || row.status === "published") {
+    throw new Error("Access denied: you can only change your own galleries until they are published")
+  }
+}
+
 export async function createGallery(formData: FormData) {
-  await requireAdmin()
+  const staff = await requireStaff()
   const title = formData.get("title") as string
   const description = formData.get("description") as string
   const city = formData.get("city") as string
@@ -1102,6 +1125,9 @@ export async function createGallery(formData: FormData) {
       city: city || null,
       date,
       coverImage: pickCoverImage(formData.get("coverImage"), imageData),
+      // Photographers' galleries wait for an admin to review and publish them.
+      status: staff.role === "admin" ? "published" : "pending",
+      createdBy: staff.id,
     })
     .returning({ id: galleries.id })
 
@@ -1124,8 +1150,11 @@ export async function createGallery(formData: FormData) {
 }
 
 export async function updateGallery(formData: FormData) {
-  await requireAdmin()
+  const staff = await requireStaff()
   const galleryId = parseInt(formData.get("galleryId") as string)
+  if (staff.role !== "admin") {
+    await assertEditorCanEditGallery(galleryId, staff.id)
+  }
   const title = formData.get("title") as string
   const rawSlug = formData.get("slug") as string
   const description = formData.get("description") as string
@@ -1220,7 +1249,10 @@ export async function updateGallery(formData: FormData) {
   // rate-limited or down must never block the user's save: this call used to run
   // BEFORE the database writes with no guard, which left the Save button
   // spinning on "Saving..." indefinitely whenever photos had been removed.
-  if (keysToDelete.length > 0) {
+  // Photographers never delete stored files (removed photos simply stay in
+  // storage). Otherwise they could add someone else's file key and then
+  // "remove" it to delete that file.
+  if (keysToDelete.length > 0 && staff.role === "admin") {
     try {
       const utapi = getUTApi()
       await Promise.race([
@@ -1241,8 +1273,11 @@ export async function updateGallery(formData: FormData) {
 }
 
 export async function deleteGallery(formData: FormData) {
-  await requireAdmin()
+  const staff = await requireStaff()
   const galleryId = parseInt(formData.get("galleryId") as string)
+  if (staff.role !== "admin") {
+    await assertEditorCanEditGallery(galleryId, staff.id)
+  }
 
   if (!galleryId) {
     throw new Error("Gallery ID is required")
@@ -1264,7 +1299,7 @@ export async function deleteGallery(formData: FormData) {
   const coverKey = galleryRow?.coverImage ? uploadThingKeyFromUrl(galleryRow.coverImage) : null
   if (coverKey && !keysToRemove.includes(coverKey)) keysToRemove.push(coverKey)
 
-  if (keysToRemove.length > 0) {
+  if (keysToRemove.length > 0 && staff.role === "admin") {
     try {
       const utapi = getUTApi()
       await Promise.race([
@@ -1284,6 +1319,50 @@ export async function deleteGallery(formData: FormData) {
 
   revalidatePath("/admin")
   redirect("/admin?tab=galleries&success=gallery-deleted")
+}
+
+/** Admin-only: make a reviewed gallery visible on the website. */
+export async function publishGallery(formData: FormData): Promise<void> {
+  await requireAdmin()
+  const galleryId = parseInt(formData.get("galleryId") as string)
+  if (!galleryId) {
+    throw new Error("Gallery ID is required")
+  }
+
+  const [row] = await db
+    .update(galleries)
+    .set({ status: "published", updatedAt: new Date() })
+    .where(eq(galleries.id, galleryId))
+    .returning({ slug: galleries.slug })
+
+  revalidatePath("/admin")
+  revalidatePath("/galleries")
+  if (row) {
+    revalidatePath(`/galleries/${row.slug}`)
+    redirect(`/admin/galleries/${row.slug}?success=gallery-updated`)
+  }
+}
+
+/** Admin-only: take a gallery off the website (back to "waiting for review"). */
+export async function unpublishGallery(formData: FormData): Promise<void> {
+  await requireAdmin()
+  const galleryId = parseInt(formData.get("galleryId") as string)
+  if (!galleryId) {
+    throw new Error("Gallery ID is required")
+  }
+
+  const [row] = await db
+    .update(galleries)
+    .set({ status: "pending", updatedAt: new Date() })
+    .where(eq(galleries.id, galleryId))
+    .returning({ slug: galleries.slug })
+
+  revalidatePath("/admin")
+  revalidatePath("/galleries")
+  if (row) {
+    revalidatePath(`/galleries/${row.slug}`)
+    redirect(`/admin/galleries/${row.slug}?success=gallery-updated`)
+  }
 }
 
 // DJ CRUD operations
@@ -1512,7 +1591,12 @@ export async function getBookingsDJs() {
 // Delete uploaded file(s) from UploadThing
 // Used when users remove images before saving the form
 export async function deleteUploadedFiles(fileKeys: string | string[]) {
-  await requireAdmin()
+  const staff = await requireStaff()
+  // Photographers can't delete stored files directly: file keys are visible in
+  // public image URLs, so this would let them delete anyone's photos.
+  if (staff.role !== "admin") {
+    return { success: true }
+  }
   try {
     const utapi = getUTApi()
     const keys = Array.isArray(fileKeys) ? fileKeys : [fileKeys]
