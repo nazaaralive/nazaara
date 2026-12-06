@@ -58,6 +58,11 @@ export default async function AdminPage() {
         redirect("/admin/auth")
     }
 
+    // Photographers have their own area; the dashboard is admin-only.
+    if (session.user.role === "editor") {
+        redirect("/admin/my-galleries")
+    }
+
     // Check if user has admin role
     const isAdmin = session.user.role === "admin"
 
@@ -85,6 +90,15 @@ export default async function AdminPage() {
                         </p>
                     </div>
                     <div className="flex items-center gap-3">
+                        <Link href="/admin/team">
+                            <Button
+                                variant="outline"
+                                className="border-border text-foreground hover:bg-accent/10"
+                            >
+                                <Users className="h-4 w-4 mr-2" />
+                                Team
+                            </Button>
+                        </Link>
                         <Link href="/admin/posters">
                             <Button
                                 variant="outline"
