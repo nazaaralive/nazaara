@@ -146,7 +146,9 @@ export default function BookingsPage() {
 
             <div className="space-y-8">
               {/* Group DJs into rows of 3 for desktop */}
-              {[0, 3].map((startIdx) => (
+              {/* One row per 3 DJs, however many are active (this used to be hard-coded
+                  to two rows, so only the first 6 DJs ever showed). */}
+              {Array.from({ length: Math.ceil(djRoster.length / 3) }, (_, row) => row * 3).map((startIdx) => (
                 <div key={startIdx} className="space-y-8">
                   <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
                     {djRoster.slice(startIdx, startIdx + 3).map((dj) => (
