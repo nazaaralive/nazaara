@@ -140,7 +140,7 @@ export function DJsGrid({ djs }: DJsGridProps) {
               {/* Status indicators */}
               <div className="absolute top-2 left-2 flex gap-2">
                 {/* Active status indicator */}
-                <div className={`w-2 h-2 rounded-full ${dj.isActive ? 'bg-green-400' : 'bg-red-400'}`} title={dj.isActive ? 'Active on bookings page' : 'Hidden from bookings page'} />
+                <div className={`w-2 h-2 rounded-full ${dj.isActive ? 'bg-green-400' : 'bg-red-400'}`} title={dj.isActive ? 'Active on Talent page' : 'Hidden from Talent page'} />
               </div>
               
               {/* View icon on hover */}
@@ -151,11 +151,11 @@ export function DJsGrid({ djs }: DJsGridProps) {
               {/* Active/Inactive indicator on hover */}
               <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                 {dj.isActive ? (
-                  <span title="Visible on bookings page" className="inline-flex">
+                  <span title="Visible on Talent page" className="inline-flex">
                     <Eye className="h-4 w-4 text-green-400" aria-hidden="true" />
                   </span>
                 ) : (
-                  <span title="Hidden from bookings page" className="inline-flex">
+                  <span title="Hidden from Talent page" className="inline-flex">
                     <EyeOff className="h-4 w-4 text-red-400" aria-hidden="true" />
                   </span>
                 )}
