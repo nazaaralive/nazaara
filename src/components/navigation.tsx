@@ -126,7 +126,7 @@ export function Navigation({
                     : "text-foreground/80 hover:text-primary"
                 )}
               >
-                <span>Bookings</span>
+                <span>Talent</span>
                 <span
                   className={cn(
                     "pointer-events-none absolute -bottom-1 left-0 h-px bg-primary transition-all duration-300",
@@ -305,7 +305,7 @@ export function Navigation({
                 )}
                 aria-current={isCurrent("/bookings") ? "page" : undefined}
               >
-                Bookings
+                Talent
               </Link>
             )}
             <Link
