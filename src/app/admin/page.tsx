@@ -199,7 +199,7 @@ export default async function AdminPage() {
                         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 pb-6 border-b border-border">
                             <div>
                                 <h2 className="text-2xl sm:text-3xl font-bold text-foreground">DJs</h2>
-                                <p className="text-muted-foreground mt-1">Manage internal DJ roster for bookings page</p>
+                                <p className="text-muted-foreground mt-1">Manage the DJ roster shown on the Talent page</p>
                             </div>
                             <Link href="/admin/djs/new">
                                 <Button className="bg-[--gold] text-[--maroon-red] hover:bg-[--gold]/90">
@@ -281,15 +281,15 @@ export default async function AdminPage() {
                                     </div>
                                     <div className="flex items-center justify-between">
                                       <div>
-                                        <div className="text-sm font-medium text-foreground">Hide Bookings Page</div>
-                                        <div className="text-sm text-muted-foreground">Removes Bookings from navigation and redirects /bookings</div>
+                                        <div className="text-sm font-medium text-foreground">Hide Talent Page</div>
+                                        <div className="text-sm text-muted-foreground">Removes Talent from navigation and redirects the page</div>
                                         <a
                                           href="https://github.com/olyaiy/nazaara/blob/main/src/content/bookings.ts"
                                           target="_blank"
                                           rel="noopener noreferrer"
                                           className="text-xs text-primary underline underline-offset-4 block mt-1"
                                         >
-                                          Edit Bookings page content
+                                          Edit Talent page content
                                         </a>
                                       </div>
                                       <input name="hideBookings" type="checkbox" defaultChecked={siteSettings.hideBookings} className="h-5 w-5" />
