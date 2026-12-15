@@ -157,7 +157,7 @@ export default async function NewDJPage() {
                 <div className="space-y-4">
                   <div className="flex items-center space-x-2">
                     <Checkbox id="isActive" name="isActive" defaultChecked />
-                    <Label htmlFor="isActive">Show on bookings page</Label>
+                    <Label htmlFor="isActive">Show on Talent page</Label>
                   </div>
                 </div>
               </div>
