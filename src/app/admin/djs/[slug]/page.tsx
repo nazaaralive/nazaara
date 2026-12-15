@@ -217,7 +217,7 @@ export default async function DJEditPage({ params }: PageProps) {
                       name="isActive" 
                       defaultChecked={dj.isActive} 
                     />
-                    <Label htmlFor="isActive">Show on bookings page</Label>
+                    <Label htmlFor="isActive">Show on Talent page</Label>
                   </div>
                 </div>
               </div>
