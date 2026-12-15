@@ -90,7 +90,7 @@ export function Footer({ hideAbout = false, hideBookings = false, useExternalGal
                         href="/bookings" 
                         className="block text-white font-neue-haas font-light hover:text-[var(--gold)] transition-colors"
                       >
-                        Private Bookings
+                        Talent
                       </Link>
                     )}
                    
@@ -145,7 +145,7 @@ export function Footer({ hideAbout = false, hideBookings = false, useExternalGal
                       </a>
                     </div>
                     <div>
-                      <p className="text-xs font-neue-haas uppercase tracking-[0.2em] text-white/40 mb-1">Bookings</p>
+                      <p className="text-xs font-neue-haas uppercase tracking-[0.2em] text-white/40 mb-1">Talent</p>
                       <a 
                         href="mailto:bookings@nazaara.live" 
                         className="text-white font-neue-haas font-light hover:text-[var(--gold)] transition-colors"
